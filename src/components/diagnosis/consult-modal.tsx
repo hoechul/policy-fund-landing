@@ -9,21 +9,31 @@ const PHONE_PATTERN = /^01[0-9]-?\d{3,4}-?\d{4}$/;
 const TIME_SLOTS = ["오전 (09~12시)", "오후 (12~18시)", "시간 무관"];
 
 export function ConsultModal() {
-  const { isConsultOpen, closeConsult, consultSubmitted, consultPhone, submitConsult, resetConsult, result } = useDiagnosis();
+  const {
+    isConsultOpen,
+    closeConsult,
+    consultSubmitting,
+    consultSubmitted,
+    consultError,
+    consultPhone,
+    submitConsult,
+    resetConsult,
+    result,
+  } = useDiagnosis();
   const [phone, setPhone] = useState("");
   const [timeSlot, setTimeSlot] = useState(TIME_SLOTS[0]);
   const [error, setError] = useState("");
 
   if (!isConsultOpen) return null;
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!PHONE_PATTERN.test(phone.trim())) {
       setError("연락 가능한 휴대폰 번호를 정확히 입력해주세요.");
       return;
     }
     setError("");
-    submitConsult(phone.trim());
+    await submitConsult(phone.trim(), timeSlot);
   }
 
   return (
@@ -102,11 +112,14 @@ export function ConsultModal() {
                 </div>
               </div>
 
+              {consultError && <p className="text-center text-xs font-medium text-red-500">{consultError}</p>}
+
               <button
                 type="submit"
-                className="w-full rounded-xl bg-brand-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-500"
+                disabled={consultSubmitting}
+                className="w-full rounded-xl bg-brand-600 py-3.5 text-sm font-bold text-white shadow-lg shadow-brand-600/25 transition hover:bg-brand-500 disabled:cursor-not-allowed disabled:opacity-70"
               >
-                상담 신청하기
+                {consultSubmitting ? "접수 중…" : "상담 신청하기"}
               </button>
               <p className="text-center text-[11px] text-slate-400">상담 신청은 무료이며, 특정 상품 가입을 강요하지 않습니다.</p>
             </form>

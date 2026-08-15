@@ -27,9 +27,11 @@ interface DiagnosisContextValue {
   isConsultOpen: boolean;
   openConsult: () => void;
   closeConsult: () => void;
+  consultSubmitting: boolean;
   consultSubmitted: boolean;
+  consultError: string;
   consultPhone: string;
-  submitConsult: (phone: string) => void;
+  submitConsult: (phone: string, timeSlot: string) => Promise<void>;
   resetConsult: () => void;
 }
 
@@ -41,7 +43,9 @@ export function DiagnosisProvider({ children }: { children: React.ReactNode }) {
   const [result, setResult] = useState<DiagnosisResult | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ bizNo?: string; ceoName?: string }>({});
   const [isConsultOpen, setConsultOpen] = useState(false);
+  const [consultSubmitting, setConsultSubmitting] = useState(false);
   const [consultSubmitted, setConsultSubmitted] = useState(false);
+  const [consultError, setConsultError] = useState("");
   const [consultPhone, setConsultPhone] = useState("");
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -98,14 +102,45 @@ export function DiagnosisProvider({ children }: { children: React.ReactNode }) {
 
   const openConsult = useCallback(() => setConsultOpen(true), []);
   const closeConsult = useCallback(() => setConsultOpen(false), []);
-  const submitConsult = useCallback((phone: string) => {
-    setConsultPhone(phone);
-    setConsultSubmitted(true);
-  }, []);
+  const submitConsult = useCallback(
+    async (phone: string, timeSlot: string) => {
+      if (!result) return;
+      setConsultSubmitting(true);
+      setConsultError("");
+      try {
+        const res = await fetch("/api/consult", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone,
+            timeSlot,
+            bizNo: result.bizNoFormatted,
+            ceoName: result.ceoName,
+            fitScore: result.fitScore,
+            fitLabel: result.fitLabel,
+            limitLabel: result.limitLabel,
+            difficultyLabel: result.difficultyLabel,
+          }),
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => null);
+          throw new Error(data?.error || "상담 신청 접수에 실패했습니다. 잠시 후 다시 시도해주세요.");
+        }
+        setConsultPhone(phone);
+        setConsultSubmitted(true);
+      } catch (err) {
+        setConsultError(err instanceof Error ? err.message : "상담 신청 접수에 실패했습니다. 잠시 후 다시 시도해주세요.");
+      } finally {
+        setConsultSubmitting(false);
+      }
+    },
+    [result],
+  );
   const resetConsult = useCallback(() => {
     setConsultSubmitted(false);
     setConsultOpen(false);
     setConsultPhone("");
+    setConsultError("");
   }, []);
 
   const value = useMemo(
@@ -119,12 +154,30 @@ export function DiagnosisProvider({ children }: { children: React.ReactNode }) {
       isConsultOpen,
       openConsult,
       closeConsult,
+      consultSubmitting,
       consultSubmitted,
+      consultError,
       consultPhone,
       submitConsult,
       resetConsult,
     }),
-    [status, loadingStepIndex, result, fieldErrors, submit, reset, isConsultOpen, openConsult, closeConsult, consultSubmitted, consultPhone, submitConsult, resetConsult],
+    [
+      status,
+      loadingStepIndex,
+      result,
+      fieldErrors,
+      submit,
+      reset,
+      isConsultOpen,
+      openConsult,
+      closeConsult,
+      consultSubmitting,
+      consultSubmitted,
+      consultError,
+      consultPhone,
+      submitConsult,
+      resetConsult,
+    ],
   );
 
   return <DiagnosisContext.Provider value={value}>{children}</DiagnosisContext.Provider>;
